@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JavaScript Obfuscator — Client-Side Code Obfuscation Tool</title>
+<meta name="description" content="Free client-side JavaScript obfuscator. Rename variables, encode strings, remove whitespace, add dead code. No data leaves your browser.">
+<meta property="og:title" content="JavaScript Obfuscator — Client-Side Code Obfuscation Tool">
+<meta property="og:description" content="Free client-side JavaScript obfuscator. Rename variables, encode strings, remove whitespace, add dead code. No data leaves your browser.">
+<meta property="og:type" content="website">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0a;color:#e5e7eb;font-family:'SF Mono',SFMono-Regular,Consolas,'Liberation Mono',Menlo,monospace;min-height:100vh;padding:1.5rem}
+h1{font-size:1.5rem;font-weight:700;color:#e5e7eb;margin-bottom:.25rem}
+.subtitle{color:#9ca3af;font-size:.8rem;margin-bottom:1.25rem}
+.container{max-width:1200px;margin:0 auto}
+.options{display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem;align-items:center}
+.option-group{display:flex;align-items:center;gap:.5rem;background:#111827;border:1px solid #1f2937;border-radius:.5rem;padding:.5rem .75rem;font-size:.8rem;cursor:pointer;user-select:none;transition:border-color .15s}
+.option-group:hover{border-color:#22c55e}
+.option-group input[type=checkbox]{accent-color:#22c55e;width:.9rem;height:.9rem;cursor:pointer}
+.option-group label{cursor:pointer;color:#d1d5db}
+.btns{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+button{background:#111827;color:#e5e7eb;border:1px solid #1f2937;border-radius:.5rem;padding:.5rem 1rem;font-family:inherit;font-size:.8rem;cursor:pointer;transition:all .15s}
+button:hover{border-color:#22c55e;color:#22c55e}
+button.primary{background:#22c55e;color:#0a0a0a;border-color:#22c55e;font-weight:600}
+button.primary:hover{background:#16a34a;border-color:#16a34a}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
+@media(max-width:768px){.panels{grid-template-columns:1fr}}
+.panel{background:#111827;border:1px solid #1f2937;border-radius:.5rem;overflow:hidden;display:flex;flex-direction:column}
+.panel-header{display:flex;justify-content:space-between;align-items:center;padding:.5rem .75rem;border-bottom:1px solid #1f2937;font-size:.75rem;color:#9ca3af}
+.panel-header span{font-weight:600;color:#d1d5db}
+textarea{background:#0a0a0a;color:#e5e7eb;border:none;resize:vertical;font-family:'SF Mono',SFMono-Regular,Consolas,'Liberation Mono',Menlo,monospace;font-size:.8rem;line-height:1.6;padding:.75rem;width:100%;min-height:320px;outline:none}
+textarea::placeholder{color:#6b7280}
+textarea:read-only{color:#a1a8b8}
+.stats{display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem}
+.stat{background:#111827;border:1px solid #1f2937;border-radius:.5rem;padding:.5rem .75rem;font-size:.75rem;display:flex;gap:.5rem;align-items:center}
+.stat .label{color:#9ca3af}
+.stat .value{color:#22c55e;font-weight:600}
+.stat .value.warn{color:#f59e0b}
+.footer{text-align:center;font-size:.7rem;color:#6b7280;margin-top:1.5rem}
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:#22c55e;color:#0a0a0a;padding:.6rem 1rem;border-radius:.5rem;font-size:.8rem;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>JavaScript Obfuscator</h1>
+  <p class="subtitle">Client-side only — your code never leaves the browser</p>
+
+  <div class="options">
+    <div class="option-group"><input type="checkbox" id="optRename" checked><label for="optRename">Rename Variables</label></div>
+    <div class="option-group"><input type="checkbox" id="optEncode" checked><label for="optEncode">Encode Strings (Base64)</label></div>
+    <div class="option-group"><input type="checkbox" id="optWhitespace" checked><label for="optWhitespace">Remove Whitespace</label></div>
+    <div class="option-group"><input type="checkbox" id="optDeadCode"><label for="optDeadCode">Add Dead Code</label></div>
+  </div>
+
+  <div class="btns">
+    <button class="primary" onclick="obfuscate()">Obfuscate</button>
+    <button onclick="copyOutput()">Copy Output</button>
+    <button onclick="downloadOutput()">Download .js</button>
+    <button onclick="clearAll()">Clear</button>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-header"><span>Input</span><span id="inputSize">0 B</span></div>
+      <textarea id="input" placeholder="Paste your JavaScript code here..." spellcheck="false"></textarea>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span>Obfuscated Output</span><span id="outputSize">0 B</span></div>
+      <textarea id="output" readonly placeholder="Obfuscated code will appear here..."></textarea>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="label">Original:</span><span class="value" id="statOrig">0 B</span></div>
+    <div class="stat"><span class="label">Obfuscated:</span><span class="value" id="statObf">0 B</span></div>
+    <div class="stat"><span class="label">Ratio:</span><span class="value" id="statRatio">—</span></div>
+    <div class="stat"><span class="label">Variables renamed:</span><span class="value" id="statVars">0</span></div>
+    <div class="stat"><span class="label">Strings encoded:</span><span class="value" id="statStrings">0</span></div>
+  </div>
+
+  <p class="footer">All processing runs in your browser. No code is sent to any server.</p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const inputEl=$('input'),outputEl=$('output');
+const singleLetterNames=(function(){const a=[];for(let i=97;i<=122;i++)a.push(String.fromCharCode(i));for(let i=65;i<=90;i++)a.push(String.fromCharCode(i));for(let i=97;i<=122;i++)for(let j=97;j<=122;j++)a.push(String.fromCharCode(i)+String.fromCharCode(j));return a})();
+
+function fmtSize(b){
+  if(b<1024)return b+' B';
+  if(b<1048576)return(b/1024).toFixed(1)+' KB';
+  return(b/1048576).toFixed(2)+' MB';
+}
+
+// Tokenizer — splits JS into tokens we can transform
+function tokenize(code){
+  const tokens=[];
+  let i=0;
+  while(i<code.length){
+    // single-line comment
+    if(code[i]==='/'&&code[i+1]==='/'){
+      let e=code.indexOf('\n',i);
+      if(e===-1)e=code.length;
+      tokens.push({t:'comment',v:code.slice(i,e)});
+      i=e;continue;
+    }
+    // multi-line comment
+    if(code[i]==='/'&&code[i+1]==='*'){
+      let e=code.indexOf('*/',i+2);
+      if(e===-1)e=code.length;else e+=2;
+      tokens.push({t:'comment',v:code.slice(i,e)});
+      i=e;continue;
+    }
+    // string literal (single, double, template)
+    if(code[i]==='"'||code[i]==="'"||code[i]==='`'){
+      const q=code[i];let j=i+1,esc=false;
+      while(j<code.length){
+        if(esc){esc=false;j++;continue}
+        if(code[j]==='\\'){esc=true;j++;continue}
+        if(code[j]===q){j++;break}
+        if(q==='`'&&code[j]==='$'&&code[j+1]==='{'){/* skip template expr */j+=2;let d=1;while(j<code.length&&d>0){if(code[j]==='{')d++;if(code[j]==='}')d--;j++;}continue}
+        j++;
+      }
+      tokens.push({t:'string',v:code.slice(i,j)});
+      i=j;continue;
+    }
+    // regex literal (simple heuristic)
+    if(code[i]==='/'&&i>0){
+      const prev=tokens.length?tokens[tokens.length-1]:null;
+      const pv=prev?prev.v:'';
+      const lastTok=prev?prev.t:'';
+      // regex after operator, punctuation, keyword
+      if(lastTok!=='ident'&&lastTok!=='number'&&lastTok!=='string'&&lastTok!=='closeParen'&&/[=(:,;\[!&|?{}+\-~^%<>]/.test(pv.slice(-1)||'x')){
+        let j=i+1,esc=false,inClass=false;
+        while(j<code.length){
+          if(esc){esc=false;j++;continue}
+          if(code[j]==='\\'){esc=true;j++;continue}
+          if(code[j]==='[')inClass=true;
+          if(code[j]===']')inClass=false;
+          if(code[j]==='/'&&!inClass){j++;while(j<code.length&&/[gimsuy]/.test(code[j]))j++;break}
+          j++;
+        }
+        tokens.push({t:'regex',v:code.slice(i,j)});
+        i=j;continue;
+      }
+    }
+    // number
+    if(/[0-9]/.test(code[i])||(code[i]==='.'&&/[0-9]/.test(code[i+1]))){
+      let j=i;
+      if(code[j]==='0'&&(code[j+1]==='x'||code[j+1]==='X'||code[j+1]==='b'||code[j+1]==='B'||code[j+1]==='o'||code[j+1]==='O')){j+=2;while(j<code.length&&/[0-9a-fA-F_]/.test(code[j]))j++}
+      else{while(j<code.length&&/[0-9_]/.test(code[j]))j++;if(code[j]==='.'){j++;while(j<code.length&&/[0-9_]/.test(code[j]))j++}if(code[j]==='e'||code[j]==='E'){j++;if(code[j]==='+'||code[j]==='-')j++;while(j<code.length&&/[0-9]/.test(code[j]))j++}}
+      tokens.push({t:'number',v:code.slice(i,j)});
+      i=j;continue;
+    }
+    // identifier / keyword
+    if(/[a-zA-Z_$]/.test(code[i])){
+      let j=i;
+      while(j<code.length&&/[a-zA-Z0-9_$]/.test(code[j]))j++;
+      const v=code.slice(i,j);
+      const keywords=new Set(['break','case','catch','class','const','continue','debugger','default','delete','do','else','export','extends','finally','for','function','if','import','in','instanceof','let','new','of','return','static','super','switch','this','throw','try','typeof','var','void','while','with','yield','await','async','enum','implements','interface','package','private','protected','public','abstract','arguments','eval','null','true','false','undefined','NaN','Infinity','from','as','get','set','of']);
+      const builtins=new Set(['console','window','document','Math','JSON','Object','Array','String','Number','Boolean','Symbol','Map','Set','WeakMap','WeakSet','Promise','Error','TypeError','RangeError','SyntaxError','RegExp','Date','parseInt','parseFloat','isNaN','isFinite','encodeURI','decodeURI','encodeURIComponent','decodeURIComponent','setTimeout','setInterval','clearTimeout','clearInterval','requestAnimationFrame','cancelAnimationFrame','fetch','alert','confirm','prompt','atob','btoa','location','navigator','history','performance','localStorage','sessionStorage','XMLHttpRequest','FormData','Headers','Request','Response','Proxy','Reflect','BigInt','ArrayBuffer','SharedArrayBuffer','DataView','Float32Array','Float64Array','Int8Array','Int16Array','Int32Array','Uint8Array','Uint16Array','Uint32Array','Uint8ClampedArray','globalThis','self','top','parent','frames','postMessage','escape','unescape','eval','Module','exports','require','module','process','Buffer','__dirname','__filename','global']);
+      const t=keywords.has(v)?'keyword':builtins.has(v)?'builtin':'ident';
+      tokens.push({t,v});
+      i=j;continue;
+    }
+    // whitespace
+    if(/\s/.test(code[i])){
+      let j=i;while(j<code.length&&/\s/.test(code[j]))j++;
+      tokens.push({t:'ws',v:code.slice(i,j)});
+      i=j;continue;
+    }
+    // punctuation — track close-paren for regex heuristic
+    if(/[)}\]]/.test(code[i])){tokens.push({t:'closeParen',v:code[i]});i++;continue}
+    // other (operators, punct)
+    tokens.push({t:'punct',v:code[i]});
+    i++;
+  }
+  return tokens;
+}
+
+// Scope-aware variable renaming
+function renameVariables(tokens){
+  // Simple scope tracking: collect all declared names, rename non-externals
+  const declared=new Set();
+  const scopes=[];
+  const nameMap=new Map();
+  let nameIdx=0;
+
+  // First pass: find all declared variable names
+  for(let i=0;i<tokens.length;i++){
+    const tk=tokens[i];
+    if(tk.t==='keyword'&&(tk.v==='var'||tk.v==='let'||tk.v==='const'||tk.v==='function'||tk.v==='class')){
+      // Next ident is the declared name
+      for(let j=i+1;j<tokens.length;j++){
+        if(tokens[j].t==='ident'){
+          const name=tokens[j].v;
+          if(!declared.has(name)){
+            declared.add(name);
+            nameMap.set(name,singleLetterNames[nameIdx++]||'_x'+nameIdx);
+          }
+          break;
+        }
+        if(tokens[j].t==='ident'||tokens[j].t==='ws')continue;
+        break;
+      }
+    }
+    // function params: function name( a, b, c )
+    if(tk.t==='keyword'&&tk.v==='function'){
+      let j=i+1;
+      // skip name
+      while(j<tokens.length&&(tokens[j].t==='ws'||tokens[j].t==='ident'))j++;
+      // skip to (
+      while(j<tokens.length&&tokens[j].v!=='(')j++;
+      if(j<tokens.length){
+        j++;
+        while(j<tokens.length&&tokens[j].v!==')'){
+          if(tokens[j].t==='ident'){
+            const pn=tokens[j].v;
+            if(!declared.has(pn)){declared.add(pn);nameMap.set(pn,singleLetterNames[nameIdx++]||'_x'+nameIdx)}
+          }
+          j++;
+        }
+      }
+    }
+    // arrow params: (a, b) =>
+    if(tk.t==='punct'&&tk.v==='='&&i+1<tokens.length&&tokens[i+1].v==='>'){
+      // look back for ( ... )
+      let open=-1;
+      for(let j=i-1;j>=0;j--){
+        if(tokens[j].t==='closeParen'&&tokens[j].v===')'){continue}
+        if(tokens[j].v==='('){open=j;break}
+        if(tokens[j].t!=='ws'&&tokens[j].t!=='ident'&&tokens[j].t!=='punct')break;
+      }
+      // parameter collection handled by function pass above for named functions
+    }
+    // class method params
+    // catch(e)
+    if(tk.t==='keyword'&&tk.v==='catch'){
+      for(let j=i+1;j<tokens.length;j++){
+        if(tokens[j].v==='('){
+          j++;while(j<tokens.length&&tokens[j].v!==')'){
+            if(tokens[j].t==='ident'){
+              const cn=tokens[j].v;
+              if(!declared.has(cn)){declared.add(cn);nameMap.set(cn,singleLetterNames[nameIdx++]||'_x'+nameIdx)}
+            }
+            j++;
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  // Remove builtin/global names from rename map
+  const builtins=new Set(['console','window','document','Math','JSON','Object','Array','String','Number','Boolean','Symbol','Map','Set','WeakMap','WeakSet','Promise','Error','TypeError','RangeError','SyntaxError','RegExp','Date','parseInt','parseFloat','isNaN','isFinite','encodeURI','decodeURI','encodeURIComponent','decodeURIComponent','setTimeout','setInterval','clearTimeout','clearInterval','requestAnimationFrame','cancelAnimationFrame','fetch','alert','confirm','prompt','atob','btoa','location','navigator','history','performance','localStorage','sessionStorage','XMLHttpRequest','FormData','Headers','Request','Response','Proxy','Reflect','BigInt','ArrayBuffer','SharedArrayBuffer','DataView','Float32Array','Float64Array','Int8Array','Int16Array','Int32Array','Uint8Array','Uint16Array','Uint32Array','Uint8ClampedArray','globalThis','self','top','parent','frames','postMessage','escape','unescape','eval','Module','exports','require','module','process','Buffer','__dirname','__filename','global','document','element','attributes','childNodes','children','firstChild','lastChild','nextSibling','previousSibling','parentNode','nodeType','nodeValue','tagName','className','id','style','innerHTML','outerHTML','textContent','innerText','classList','dataset','value','checked','disabled','href','src','alt','title','type','name','placeholder','action','method','width','height','length','prototype','constructor','__proto__','hasOwnProperty','toString','valueOf','isPrototypeOf','propertyIsEnumerable','apply','bind','call','arguments','caller','length','name','message','stack','code','errno','fileName','lineNumber','columnNumber','description','number','POSITIVE_INFINITY','NEGATIVE_INFINITY','NaN','EPSILON','MIN_SAFE_INTEGER','MAX_SAFE_INTEGER','MIN_VALUE','MAX_VALUE']);
+  for(const b of builtins)nameMap.delete(b);
+
+  // Second pass: rename
+  let renamedCount=0;
+  const out=tokens.map(tk=>{
+    if(tk.t==='ident'&&nameMap.has(tk.v)){
+      renamedCount++;
+      return{t:'ident',v:nameMap.get(tk.v)};
+    }
+    return tk;
+  });
+  return{tokens:out,renamedCount};
+}
+
+// String encoding (Base64)
+function encodeStrings(tokens){
+  let encoded=0;
+  const out=tokens.map(tk=>{
+    if(tk.t==='string'){
+      const q=tk.v[0];
+      // Don't encode empty strings or template literals (complex)
+      if(tk.v.length<=2||q==='`')return tk;
+      const inner=tk.v.slice(1,-1);
+      // Skip if already looks encoded or very short
+      if(inner.length<2)return tk;
+      const b64=btoa(unescape(encodeURIComponent(inner)));
+      encoded++;
+      // Build decode call
+      return{t:'encoded_string',v:q+'atob("'+b64+'")'+q,raw:tk.v};
+    }
+    return tk;
+  });
+  return{tokens:out,encoded};
+}
+
+// Whitespace removal
+function removeWhitespace(tokens){
+  return tokens.filter(tk=>{
+    if(tk.t==='ws'){
+      // Keep a single space between identifiers/keywords that would merge
+      return false;
+    }
+    if(tk.t==='comment')return false;
+    return true;
+  }).reduce((acc,tk,idx,arr)=>{
+    // Insert space where needed to prevent token merging
+    if(idx>0){
+      const prev=arr[idx-1];
+      const needsSpace=(
+        (prev.t==='ident'||prev.t==='keyword'||prev.t==='number')&&
+        (tk.t==='ident'||tk.t==='keyword'||tk.t==='number')
+      );
+      if(needsSpace)acc.push({t:'ws',v:' '});
+    }
+    acc.push(tk);
+    return acc;
+  },[]);
+}
+
+// Dead code injection
+const deadCodeSnippets=[
+  'if(false){var _d=null;}',
+  'void 0;',
+  '!1&&function(){};',
+  '0||"";',
+  'if(!1){do{}while(0);}',
+  'try{}catch(_e){}',
+  ';(function(){return;})();',
+  'var _x=void 0,_y=void 0;',
+  'if("undefined"!=typeof _z){}',
+  '!function(){return!1}();',
+];
+
+function addDeadCode(tokens){
+  const out=[];
+  let insertIdx=0;
+  const shuffled=[...deadCodeSnippets].sort(()=>Math.random()-.5);
+  // Find statement boundaries (after ; or { or })
+  let stmtCount=0;
+  for(let i=0;i<tokens.length;i++){
+    out.push(tokens[i]);
+    if(tokens[i].v===';'||tokens[i].v==='{'||tokens[i]==='}'){
+      stmtCount++;
+      if(stmtCount%8===0&&insertIdx<shuffled.length){
+        out.push({t:'deadcode',v:' '+shuffled[insertIdx]+' '});
+        insertIdx++;
+      }
+    }
+  }
+  return out;
+}
+
+function tokensToString(tokens){
+  return tokens.map(tk=>{
+    if(tk.t==='encoded_string'){
+      // We need to actually emit the decode call, not a string literal
+      return tk.v.startsWith("'")||tk.v.startsWith('"')?tk.v.slice(1,-1):tk.v;
+    }
+    return tk.v;
+  }).join('');
+}
+
+function obfuscate(){
+  const code=inputEl.value.trim();
+  if(!code){showToast('Paste some JavaScript code first');return}
+
+  let tokens=tokenize(code);
+  let varsRenamed=0,stringsEncoded=0;
+
+  const doRename=$('optRename').checked;
+  const doEncode=$('optEncode').checked;
+  const doWS=$('optWhitespace').checked;
+  const doDead=$('optDeadCode').checked;
+
+  if(doRename){
+    const r=renameVariables(tokens);
+    tokens=r.tokens;varsRenamed=r.renamedCount;
+  }
+  if(doEncode){
+    const r=encodeStrings(tokens);
+    tokens=r.tokens;stringsEncoded=r.encoded;
+  }
+  if(doDeadCode!==undefined&&doDead){
+    tokens=addDeadCode(tokens);
+  }
+  if(doWS){
+    tokens=removeWhitespace(tokens);
+  }
+
+  const result=tokensToString(tokens);
+  outputEl.value=result;
+
+  // Stats
+  const origSize=new Blob([code]).size;
+  const obfSize=new Blob([result]).size;
+  $('inputSize').textContent=fmtSize(origSize);
+  $('outputSize').textContent=fmtSize(obfSize);
+  $('statOrig').textContent=fmtSize(origSize);
+  $('statObf').textContent=fmtSize(obfSize);
+  const ratio=origSize?((obfSize/origSize)*100).toFixed(0)+'%':'—';
+  $('statRatio').textContent=ratio;
+  $('statRatio').className='value'+(obfSize>origSize*1.5?' warn':'');
+  $('statVars').textContent=varsRenamed;
+  $('statStrings').textContent=stringsEncoded;
+
+  showToast('Obfuscated successfully');
+}
+
+function copyOutput(){
+  const v=outputEl.value;
+  if(!v){showToast('Nothing to copy');return}
+  navigator.clipboard.writeText(v).then(()=>showToast('Copied to clipboard'));
+}
+
+function downloadOutput(){
+  const v=outputEl.value;
+  if(!v){showToast('Nothing to download');return}
+  const blob=new Blob([v],{type:'application/javascript'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='obfuscated.js';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('Downloaded obfuscated.js');
+}
+
+function clearAll(){
+  inputEl.value='';outputEl.value='';
+  $('inputSize').textContent='0 B';
+  $('outputSize').textContent='0 B';
+  $('statOrig').textContent='0 B';
+  $('statObf').textContent='0 B';
+  $('statRatio').textContent='—';
+  $('statRatio').className='value';
+  $('statVars').textContent='0';
+  $('statStrings').textContent='0';
+}
+
+let toastTimer;
+function showToast(msg){
+  const t=$('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2000);
+}
+</script>
+</body>
+</html>
